@@ -1,0 +1,7 @@
+project_id = "geoquest-daily"
+
+[functions.geoquest-api]
+# Keep JWT verification ON: the browser sends the public anon key as a bearer
+# token to pass the gateway. Player sessions are separate hashed tokens in the
+# request body, validated by the function itself.
+verify_jwt = true
