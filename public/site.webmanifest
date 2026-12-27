@@ -1,0 +1,16 @@
+{
+  "name": "GeoQuest Daily",
+  "short_name": "GeoQuest",
+  "description": "One mystery country. Six clues. Every day.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b2a4a",
+  "theme_color": "#0b2a4a",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
