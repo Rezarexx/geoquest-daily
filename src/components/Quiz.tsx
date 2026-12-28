@@ -66,7 +66,7 @@ const MODE_META: Record<
   language: {
     title: "Language Quiz",
     blurb: "Which language is official where?",
-    question: (c) => `Which is an official language of ${c.name}?`,
+    question: () => "Which is an official language of this country?",
   },
 };
 
