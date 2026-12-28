@@ -20,7 +20,14 @@ import { COUNTRY_BY_CODE3, type Country } from "../data/countries";
 import { buildMixedQuestions, newClientEventId, safeStorageGet, safeStorageSet, secureRandom, shareText, type MixedQuestion,
   sessionToken,
 } from "../lib/game";
-import { AdSlot, SectionTitle, ShareButtons, StampNotice } from "./ui";
+import {
+  AdSlot,
+  GameTimer,
+  SectionTitle,
+  ShareButtons,
+  StampNotice,
+  useCountdownTimer,
+} from "./ui";
 import { MixedQuestionView } from "./Mixed";
 
 type DuelInfo = ApiResponse<typeof api, "getChallenge">;
@@ -57,6 +64,11 @@ export function Challenge({
   const ownedBeforeRef = useRef<Set<string>>(stamps);
   const eventIdRef = useRef(newClientEventId());
   const queryClient = useQueryClient();
+  const [session, setSession] = useState(0);
+  // 2:00 for 5 mixed questions — same limit for creator and opponent.
+  const timer = useCountdownTimer(120 * 1000, phase === "playing", session, () => {
+    if (phase === "playing") finish(score, earned);
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
 
@@ -135,6 +147,7 @@ export function Challenge({
     setEarned([]);
     setError("");
     setNotice("");
+    setSession((s) => s + 1);
     setPhase("playing");
   }
 
@@ -235,8 +248,11 @@ export function Challenge({
                 : `Beat ${duel?.creatorName ?? "your friend"}'s ${duel?.creatorScore ?? 0}/${QUESTIONS}`}
             </h1>
           </div>
-          <span className="rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
-            Score {score}
+          <span className="flex shrink-0 flex-wrap justify-end gap-2">
+            <GameTimer remainingMs={timer.remainingMs} />
+            <span className="rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold whitespace-nowrap text-[var(--text)] ring-1 ring-[var(--border)]">
+              Score {score}
+            </span>
           </span>
         </div>
 
@@ -255,7 +271,7 @@ export function Challenge({
           ))}
         </div>
         <p className="mt-2 text-sm font-bold text-[var(--dim)]">
-          Question {index + 1} of {QUESTIONS} · same 5 questions for both players
+          Question {index + 1} of {QUESTIONS} · same 5 questions and 2:00 limit for both players
         </p>
 
         <div
@@ -292,6 +308,11 @@ export function Challenge({
       <div className="mx-auto w-full max-w-2xl">
         <div className="gq-pop rounded-[var(--radius)] bg-[var(--surface)] px-6 py-8 text-center ring-1 ring-[var(--border)]">
           <Swords size={44} className="mx-auto text-[var(--accent)]" aria-hidden />
+          {timer.started && (
+            <p className="mt-3 flex justify-center">
+              <GameTimer remainingMs={timer.remainingMs} label={timer.expired ? "Time's up" : "Time left"} />
+            </p>
+          )}
           {role === "creator" && createdCode ? (
             <>
               <h1 className="mt-3 text-3xl font-black text-[var(--text)]">
