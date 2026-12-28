@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Copy, Download, RotateCcw, Share2, Stamp, X } from "lucide-react";
+import { Copy, Download, RotateCcw, Share2, Stamp, Timer, X } from "lucide-react";
 import { COUNTRY_BY_CODE3, type Country } from "../data/countries";
 import { FLAGS } from "../data/flags";
 import { OUTLINES } from "../data/outlines";
@@ -12,6 +12,116 @@ import {
   type ShareCardSpec,
   type ShareFormat,
 } from "../lib/shareCard";
+
+/** Format an elapsed duration as mm:ss (minutes may exceed 59). */
+export function fmtElapsed(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/**
+ * Shared countdown game timer: each mode passes a time limit matched to its
+ * difficulty. Runs while `running` is true, freezes when it turns false,
+ * resets whenever `resetKey` changes (play again / new session), and calls
+ * `onExpire` once when the limit is reached so the game can end with the
+ * result collected so far. `started` stays false for a game restored
+ * already-finished, so callers never show a fake timer for it.
+ */
+export function useCountdownTimer(
+  limitMs: number,
+  running: boolean,
+  resetKey: string | number,
+  onExpire: () => void,
+) {
+  const [remainingMs, setRemainingMs] = useState(limitMs);
+  const [started, setStarted] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const deadlineRef = useRef<number | null>(null);
+  const remainingRef = useRef(limitMs);
+  const expiredRef = useRef(false);
+  const resetKeyRef = useRef(resetKey);
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
+
+  useEffect(() => {
+    if (resetKeyRef.current !== resetKey) {
+      resetKeyRef.current = resetKey;
+      deadlineRef.current = null;
+      remainingRef.current = limitMs;
+      expiredRef.current = false;
+      setRemainingMs(limitMs);
+      setStarted(false);
+      setExpired(false);
+    }
+    if (running && !expiredRef.current) {
+      if (deadlineRef.current === null) {
+        deadlineRef.current = Date.now() + remainingRef.current;
+        setStarted(true);
+      }
+      const tick = () => {
+        if (deadlineRef.current === null) return;
+        const left = deadlineRef.current - Date.now();
+        if (left <= 0) {
+          remainingRef.current = 0;
+          deadlineRef.current = null;
+          expiredRef.current = true;
+          setRemainingMs(0);
+          setExpired(true);
+          onExpireRef.current();
+        } else {
+          remainingRef.current = left;
+          setRemainingMs(left);
+        }
+      };
+      tick();
+      const t = setInterval(tick, 200);
+      return () => clearInterval(t);
+    }
+    if (!running && deadlineRef.current !== null) {
+      remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
+      deadlineRef.current = null;
+      setRemainingMs(remainingRef.current);
+    }
+    return undefined;
+  }, [running, resetKey, limitMs]);
+
+  return { remainingMs, started, expired };
+}
+
+/** Countdown chip shown in game headers and on result screens. */
+export function GameTimer({
+  remainingMs,
+  label = "Time left",
+}: {
+  remainingMs: number;
+  label?: string;
+}) {
+  const text = fmtElapsed(remainingMs);
+  const urgent = remainingMs <= 10000;
+  return (
+    <span
+      role="timer"
+      aria-label={`${label}: ${text}`}
+      aria-live="off"
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-bold whitespace-nowrap tabular-nums ring-1 ${
+        urgent
+          ? "bg-[var(--red)]/12 text-[var(--red)] ring-[var(--red)]"
+          : "bg-[var(--surface)] text-[var(--text)] ring-[var(--border)]"
+      }`}
+    >
+      <Timer
+        size={17}
+        className={urgent ? "text-[var(--red)]" : "text-[var(--teal)]"}
+        aria-hidden
+      />
+      <span aria-hidden>
+        {label} {text}
+      </span>
+    </span>
+  );
+}
 
 export function FlagImg({
   country,
