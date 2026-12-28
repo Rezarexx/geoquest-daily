@@ -2200,8 +2200,8 @@ export const Actions = {
             when 'challenge' then ${schema.results.score} * 20
             when 'trio' then ${schema.results.score} * 30
             when 'timeattack' then ${schema.results.score} * 5
-            when 'higherlower' then min(${schema.results.score}, 30) * 10
-            when 'borderchain' then min(${schema.results.score}, 30) * 10
+            when 'higherlower' then least(${schema.results.score}, 30) * 10
+            when 'borderchain' then least(${schema.results.score}, 30) * 10
             else ${schema.results.score} * 10 end), 0)::int`,
         })
         .from(schema.results)
