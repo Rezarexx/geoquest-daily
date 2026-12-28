@@ -20,9 +20,10 @@ import { drizzle } from "npm:drizzle-orm@0.45.2/postgres-js";
 import { Actions } from "../_shared/actions.ts";
 import * as schema from "../_shared/schema.ts";
 
-const databaseUrl = Deno.env.get("DATABASE_URL");
+const databaseUrl =
+  Deno.env.get("DATABASE_URL") ?? Deno.env.get("SUPABASE_DB_URL");
 if (!databaseUrl) {
-  throw new Error("DATABASE_URL secret is not set for geoquest-api");
+  throw new Error("DATABASE_URL/SUPABASE_DB_URL is not set for geoquest-api");
 }
 
 // Transaction-mode pooler friendly: no prepared statements, one connection
