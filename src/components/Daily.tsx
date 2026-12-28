@@ -33,7 +33,16 @@ import {
   safeStorageSet,
   sessionToken,
 } from "../lib/game";
-import { AdSlot, CountryReveal, FlagImg, SaveNotice, ShareButtons, StampNotice } from "./ui";
+import {
+  AdSlot,
+  CountryReveal,
+  FlagImg,
+  GameTimer,
+  SaveNotice,
+  ShareButtons,
+  StampNotice,
+  useCountdownTimer,
+} from "./ui";
 
 const MAX_GUESSES = 6;
 const SCORES = [100, 85, 70, 55, 40, 25];
@@ -110,6 +119,19 @@ export function Daily({
   const [saveError, setSaveError] = useState("");
   const ownedBeforeRef = useRef<Set<string>>(stamps);
   const queryClient = useQueryClient();
+  // 5:00 limit — six clues and typed guesses need thinking time. A game
+  // restored already-finished never starts it (no fake timer). On expiry the
+  // day ends as a loss with the guesses made so far.
+  const timer = useCountdownTimer(
+    5 * 60 * 1000,
+    state.status === "playing",
+    `${visitorId}-${dateKey}`,
+    () => {
+      if (state.status === "playing") {
+        save({ guesses: state.guesses, revealed: MAX_GUESSES, status: "lost" });
+      }
+    },
+  );
 
   useEffect(() => {
     const t = setInterval(() => setCountdown(msUntilNextUtcMidnight()), 1000);
@@ -246,17 +268,20 @@ export function Daily({
             Today&apos;s Mystery Country
           </h1>
           <p className="mt-1 text-[var(--dim)]">
-            Six clues, six guesses. Every wrong guess reveals the next clue.
+            Six clues, six guesses, 5:00 on the clock. Every wrong guess reveals the next clue.
           </p>
         </div>
-        <div className="flex gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
+        <div className="flex flex-wrap gap-2">
+          {(state.status === "playing" || timer.started) && (
+            <GameTimer remainingMs={timer.remainingMs} />
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold whitespace-nowrap text-[var(--text)] ring-1 ring-[var(--border)]">
             <Flame size={18} className="text-[var(--accent)]" aria-hidden />
             {streak} day{streak === 1 ? "" : "s"}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
             <Timer size={18} className="text-[var(--teal)]" aria-hidden />
-            {fmtCountdown(countdown)}
+            Next in {fmtCountdown(countdown)}
           </span>
         </div>
       </div>
@@ -484,6 +509,11 @@ export function Daily({
             <p className="mt-2 text-xl tracking-[0.3em]" aria-hidden>
               {squares}
             </p>
+            {timer.started && (
+              <p className="mt-3 flex justify-center">
+                <GameTimer remainingMs={timer.remainingMs} label={timer.expired ? "Time's up" : "Time left"} />
+              </p>
+            )}
           </div>
           <CountryReveal country={target} />
           {state.status === "won" && (
