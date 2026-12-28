@@ -14,7 +14,15 @@ import {
   sessionToken,
 } from "../lib/game";
 import { MixedQuestionView } from "./Mixed";
-import { AdSlot, FlagImg, SaveNotice, ShareButtons, StampNotice } from "./ui";
+import {
+  AdSlot,
+  FlagImg,
+  GameTimer,
+  SaveNotice,
+  ShareButtons,
+  StampNotice,
+  useCountdownTimer,
+} from "./ui";
 
 /** Shareable Country of the Day card for the home page. */
 export function CountryOfDayCard({ dateKey }: { dateKey: string }) {
@@ -177,6 +185,35 @@ export function DailyTrio({
   });
 
   const done = save.done || trioToday !== null;
+  // 1:30 for 3 quick challenges. A trio restored already-done never starts
+  // the timer. On expiry unanswered challenges count as wrong.
+  const timer = useCountdownTimer(
+    90 * 1000,
+    !done,
+    `${visitorId}-${todayKey}`,
+    () => {
+      if (!done) {
+        const picks = questions.map(
+          (question, i) =>
+            save.picks[i] ??
+            question.options.find((o) => o.code3 !== question.target.code3)?.code3 ??
+            question.target.code3,
+        );
+        const score = questions.filter(
+          (question, i) => picks[i] === question.target.code3,
+        ).length;
+        persist({ picks, done: true, score });
+        if (!recordedRef.current && !record.isPending) {
+          record.mutate({
+            score,
+            stampCodes: questions
+              .filter((question, i) => picks[i] === question.target.code3)
+              .map((question) => question.target.code3),
+          });
+        }
+      }
+    },
+  );
   const finalScore = save.done ? save.score : (trioToday?.score ?? 0);
   const q = questions[index];
 
@@ -247,6 +284,14 @@ export function DailyTrio({
               ? "Perfect trio! Come back tomorrow for three fresh challenges."
               : "Three new challenges arrive tomorrow at 00:00 UTC."}
           </p>
+          {timer.started && (
+            <p className="mt-3 flex justify-center">
+              <GameTimer
+                remainingMs={timer.remainingMs}
+                label={timer.expired ? "Time's up" : "Time left"}
+              />
+            </p>
+          )}
           <p className="mt-4 text-3xl" aria-hidden>
             {squares}
           </p>
@@ -345,18 +390,21 @@ export function DailyTrio({
 
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="inline-flex items-center gap-2 text-3xl font-black tracking-tight text-[var(--text)]">
             <CalendarCheck size={30} className="text-[var(--accent)]" aria-hidden />
             Daily Trio #{dailyNumber(todayKey)}
           </h1>
           <p className="text-[var(--dim)]">
-            Three quick challenges — the same for every player today.
+            Three quick challenges in 1:30 — the same for every player today.
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
-          {index + 1} of 3
+        <span className="flex shrink-0 flex-wrap justify-end gap-2">
+          <GameTimer remainingMs={timer.remainingMs} />
+          <span className="rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold whitespace-nowrap text-[var(--text)] ring-1 ring-[var(--border)]">
+            {index + 1} of 3
+          </span>
         </span>
       </div>
 
