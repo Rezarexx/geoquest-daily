@@ -6,7 +6,15 @@ import { COUNTRIES, COUNTRY_BY_NAME, type Country } from "../data/countries";
 import { countryMatchesQuery, findCountryByExactName, newClientEventId, normalizeName, shuffle, utcDateKey,
   sessionToken,
 } from "../lib/game";
-import { AdSlot, FlagImg, SaveNotice, ShareButtons, StampNotice } from "./ui";
+import {
+  AdSlot,
+  FlagImg,
+  GameTimer,
+  SaveNotice,
+  ShareButtons,
+  StampNotice,
+  useCountdownTimer,
+} from "./ui";
 
 const LIVES = 3;
 const STARTERS = COUNTRIES.filter((c) => c.neighbors.length >= 3);
@@ -38,6 +46,11 @@ export function BorderChain({
   const [saveError, setSaveError] = useState("");
   const ownedBeforeRef = useRef<Set<string>>(stamps);
   const queryClient = useQueryClient();
+  const [session, setSession] = useState(0);
+  // 4:00 per chain — recalling neighbours gets harder as the chain grows.
+  const timer = useCountdownTimer(240 * 1000, !finished, session, () => {
+    if (!finished) finish(chain, "Time's up — the chain ends here.");
+  });
 
   const record = useMutation({
     mutationFn: (args: { score: number; detail: string; stampCodes: string[] }) =>
@@ -163,6 +176,7 @@ export function BorderChain({
     setMessage("");
     setFinished(false);
     setEndReason("");
+    setSession((s) => s + 1);
   }
 
   if (finished) {
@@ -181,6 +195,12 @@ export function BorderChain({
               : best !== null
                 ? ` Personal best: ${best} links.`
                 : ""}
+          </p>
+          <p className="mt-3 flex justify-center">
+            <GameTimer
+              remainingMs={timer.remainingMs}
+              label={timer.expired ? "Time's up" : "Time left"}
+            />
           </p>
           <ol className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
             {chain.map((c, i) => (
@@ -258,7 +278,7 @@ export function BorderChain({
             Border Chain
           </h1>
           <p className="text-[var(--dim)]">
-            Hop from country to neighbouring country. How long can your chain get?
+            Hop from country to neighbouring country in 4:00. How long can your chain get?
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -275,10 +295,11 @@ export function BorderChain({
               />
             ))}
           </span>
-          <span className="rounded-full bg-[var(--surface)] px-3 py-1 text-sm font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
+          <span className="rounded-full bg-[var(--surface)] px-3 py-1 text-sm font-bold whitespace-nowrap text-[var(--text)] ring-1 ring-[var(--border)]">
             {links} link{links === 1 ? "" : "s"}
             {best !== null ? ` · best ${best}` : ""}
           </span>
+          <GameTimer remainingMs={timer.remainingMs} />
         </div>
       </div>
 
