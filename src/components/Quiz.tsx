@@ -16,9 +16,28 @@ import {
   type QuizMode,
   sessionToken,
 } from "../lib/game";
-import { AdSlot, FlagImg, OutlineSvg, SaveNotice, ShareButtons, StampNotice } from "./ui";
+import {
+  AdSlot,
+  FlagImg,
+  GameTimer,
+  OutlineSvg,
+  SaveNotice,
+  ShareButtons,
+  StampNotice,
+  useCountdownTimer,
+} from "./ui";
 
 const QUESTIONS = 10;
+// Time limit per 10-question session, matched to difficulty: flags are
+// recognised at a glance, capitals need recall, outlines/currencies/
+// languages need the most thinking.
+const TIME_LIMIT_MS: Record<QuizMode, number> = {
+  flag: 90 * 1000,
+  capital: 120 * 1000,
+  outline: 150 * 1000,
+  currency: 150 * 1000,
+  language: 150 * 1000,
+};
 
 const MODE_META: Record<
   QuizMode,
@@ -128,6 +147,14 @@ export function Quiz({
   const [saveError, setSaveError] = useState("");
   const ownedBeforeRef = useRef<Set<string>>(stamps);
   const queryClient = useQueryClient();
+  const timer = useCountdownTimer(TIME_LIMIT_MS[mode], !finished, `${mode}-${round}`, () => {
+    if (!finished) {
+      setFinished(true);
+      if (!recordedRef.current && !record.isPending) {
+        record.mutate({ score: correct, stampCodes: earned });
+      }
+    }
+  });
 
   const record = useMutation({
     mutationFn: (args: { score: number; stampCodes: string[] }) =>
@@ -218,6 +245,9 @@ export function Quiz({
             {" · "}best streak {bestStreak}
             {isBest ? " · new personal best!" : best !== null ? ` · personal best ${best}/${QUESTIONS}` : ""}
           </p>
+          <p className="mt-3 flex justify-center">
+            <GameTimer remainingMs={timer.remainingMs} label={timer.expired ? "Time's up" : "Time left"} />
+          </p>
           <div className="mx-auto mt-5 max-w-md text-left">
             <StampNotice earnedCodes={earned} ownedBefore={ownedBeforeRef.current} />
           </div>
@@ -277,15 +307,18 @@ export function Quiz({
 
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-[var(--text)]">
             {meta.title}
           </h1>
-          <p className="text-[var(--dim)]">{meta.blurb}</p>
+          <p className="text-[var(--dim)]">
+            {meta.blurb} {QUESTIONS} questions in {TIME_LIMIT_MS[mode] / 1000}s.
+          </p>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <span className="rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <GameTimer remainingMs={timer.remainingMs} />
+          <span className="rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold whitespace-nowrap text-[var(--text)] ring-1 ring-[var(--border)]">
             Score {correct}
           </span>
           {streak >= 2 && (
