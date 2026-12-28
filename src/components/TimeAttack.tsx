@@ -12,7 +12,7 @@ import {
   type MixedQuestion,
   sessionToken,
 } from "../lib/game";
-import { AdSlot, SaveNotice, ShareButtons, StampNotice } from "./ui";
+import { AdSlot, SaveNotice, ShareButtons, StampNotice, fmtElapsed } from "./ui";
 import { MixedQuestionView } from "./Mixed";
 
 const DURATION_MS = 60000;
@@ -313,7 +313,7 @@ export function TimeAttack({
       <div
         className="mt-4 h-3 overflow-hidden rounded-full bg-[var(--border)]"
         role="timer"
-        aria-label={`${seconds} seconds left`}
+        aria-label={`Time left: ${seconds} seconds`}
       >
         <div
           className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
@@ -328,7 +328,7 @@ export function TimeAttack({
         }`}
         aria-hidden
       >
-        {seconds}s
+        Time left {fmtElapsed(seconds * 1000)}
       </p>
 
       {q && (
