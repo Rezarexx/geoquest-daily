@@ -16,7 +16,15 @@ import { COUNTRIES, type Country } from "../data/countries";
 import { fmtNumber, fmtPopulation, newClientEventId, shuffle, utcDateKey,
   sessionToken,
 } from "../lib/game";
-import { AdSlot, FlagImg, SaveNotice, ShareButtons, StampNotice } from "./ui";
+import {
+  AdSlot,
+  FlagImg,
+  GameTimer,
+  SaveNotice,
+  ShareButtons,
+  StampNotice,
+  useCountdownTimer,
+} from "./ui";
 
 type Metric = "population" | "area";
 
@@ -87,6 +95,21 @@ export function HigherLower({
   const [saveError, setSaveError] = useState("");
   const ownedBeforeRef = useRef<Set<string>>(stamps);
   const queryClient = useQueryClient();
+  const [session, setSession] = useState(0);
+  // 90s per run: each call is quick, but the streak needs room to grow.
+  const timer = useCountdownTimer(
+    90 * 1000,
+    phase === "guess" || phase === "reveal",
+    session,
+    () => {
+      if ((phase === "guess" || phase === "reveal") && metric) {
+        if (!recordedRef.current && !record.isPending) {
+          record.mutate({ score, metric, stampCodes: earned });
+        }
+        setPhase("over");
+      }
+    },
+  );
 
   const record = useMutation({
     mutationFn: (args: { score: number; metric: Metric; stampCodes: string[] }) =>
@@ -129,6 +152,7 @@ export function HigherLower({
     setChallenger(next);
     setScore(0);
     setLastCorrect(null);
+    setSession((s) => s + 1);
     setPhase("guess");
   }
 
@@ -177,7 +201,7 @@ export function HigherLower({
           Higher or Lower
         </h1>
         <p className="mt-1 text-[var(--dim)]">
-          One wrong call ends the run. How long can your streak survive?
+          One wrong call ends the run — and the clock gives you 1:30. How long can your streak survive?
           {best !== null ? ` Personal best: ${best}.` : ""}
         </p>
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -225,6 +249,9 @@ export function HigherLower({
               : best !== null
                 ? `personal best ${best}`
                 : ""}
+          </p>
+          <p className="mt-3 flex justify-center">
+            <GameTimer remainingMs={timer.remainingMs} label={timer.expired ? "Time's up" : "Time left"} />
           </p>
           <div className="mx-auto mt-5 max-w-md text-left">
             <StampNotice earnedCodes={earned} ownedBefore={ownedBeforeRef.current} />
@@ -285,16 +312,19 @@ export function HigherLower({
   const meta = METRICS[metric];
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-[var(--text)]">
             Higher or Lower
           </h1>
           <p className="text-[var(--dim)]">{meta.question}</p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
-          <Flame size={17} className="text-[var(--accent)]" aria-hidden /> Streak {score}
-          {best !== null ? ` · best ${best}` : ""}
+        <span className="flex shrink-0 flex-wrap justify-end gap-2">
+          <GameTimer remainingMs={timer.remainingMs} />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold whitespace-nowrap text-[var(--text)] ring-1 ring-[var(--border)]">
+            <Flame size={17} className="text-[var(--accent)]" aria-hidden /> Streak {score}
+            {best !== null ? ` · best ${best}` : ""}
+          </span>
         </span>
       </div>
 
