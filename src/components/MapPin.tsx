@@ -27,7 +27,15 @@ import {
   utcDateKey,
   sessionToken,
 } from "../lib/game";
-import { AdSlot, FlagImg, SaveNotice, ShareButtons, StampNotice } from "./ui";
+import {
+  AdSlot,
+  FlagImg,
+  GameTimer,
+  SaveNotice,
+  ShareButtons,
+  StampNotice,
+  useCountdownTimer,
+} from "./ui";
 
 const ROUNDS = 5;
 const MAX_SCORE = ROUNDS * 1000;
@@ -125,6 +133,24 @@ export function MapPin({
   const [saveError, setSaveError] = useState("");
   const ownedBeforeRef = useRef<Set<string>>(stamps);
   const queryClient = useQueryClient();
+  // 3:00 for 5 pins — zooming and fine-tuning a pin takes time. On expiry
+  // the game ends with the rounds completed so far.
+  const timer = useCountdownTimer(180 * 1000, !finished, round, () => {
+    if (!finished) {
+      setFinished(true);
+      if (!recordedRef.current && !record.isPending) {
+        const done = results.length;
+        const avgKm = done
+          ? Math.round(results.reduce((s, r) => s + r.km, 0) / done)
+          : 0;
+        record.mutate({
+          score: total,
+          detail: `${fmtNumber(total)} pts · avg ${fmtNumber(avgKm)} km off`,
+          stampCodes: earned,
+        });
+      }
+    }
+  });
 
   const record = useMutation({
     mutationFn: (args: { score: number; detail: string; stampCodes: string[] }) =>
@@ -431,7 +457,9 @@ export function MapPin({
 
   if (finished) {
     const rank = rankFor(total, MAX_SCORE);
-    const avgKm = Math.round(results.reduce((s, r) => s + r.km, 0) / ROUNDS);
+    const avgKm = results.length
+      ? Math.round(results.reduce((s, r) => s + r.km, 0) / results.length)
+      : 0;
     const isBest = best === null || total > best;
     return (
       <div className="mx-auto w-full max-w-2xl">
@@ -448,6 +476,12 @@ export function MapPin({
               : best !== null
                 ? ` · personal best ${fmtNumber(best)}`
                 : ""}
+          </p>
+          <p className="mt-3 flex justify-center">
+            <GameTimer
+              remainingMs={timer.remainingMs}
+              label={timer.expired ? "Time's up" : "Time left"}
+            />
           </p>
           <ul className="mx-auto mt-5 max-w-md space-y-1.5 text-left">
             {targets.map((c, i) => (
@@ -526,17 +560,20 @@ export function MapPin({
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-[var(--text)]">
             World Map Pin
           </h1>
           <p className="text-[var(--dim)]">
-            Tap the map where you think the country is. Closer pin, more points.
+            Tap the map where you think the country is. Closer pin, more points. 5 pins in 3:00.
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold text-[var(--text)] ring-1 ring-[var(--border)]">
-          {fmtNumber(total)} pts
+        <span className="flex shrink-0 flex-wrap justify-end gap-2">
+          <GameTimer remainingMs={timer.remainingMs} />
+          <span className="rounded-full bg-[var(--surface)] px-3 py-1.5 font-bold whitespace-nowrap text-[var(--text)] ring-1 ring-[var(--border)]">
+            {fmtNumber(total)} pts
+          </span>
         </span>
       </div>
 
